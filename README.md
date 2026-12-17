@@ -1,55 +1,54 @@
 # termux-music-player
 
-A lightweight Bash music player for Termux with synchronized LRCLIB lyrics and an optional terminal karaoke display. Music files stay local; the project does not download audio.
+a bash music player for Termux. it plays local audio files and displays synced lyrics from LRCLIB in the terminal. lyrics are cached locally, so previously fetched tracks can still show lyrics offline.
 
-## Features
+MP3 playback can use the optional `mpg123` backend for more precise playback timing. other formats use `termux-media-player`.
 
-- Plays local music files with either termux-media-player or the optional mpg123 backend.
-- Automatically selects mpg123 for MP3 files when installed; other formats use termux-media-player.
-- Can start MP3 playback from an offset using `--start-at` (or `--seek`) with the mpg123 backend.
-- Reports the playback position when playback is interrupted or reaches the end.
-- Reads title, artist, and album from ID3v2/ID3v1, FLAC/Vorbis comments, Ogg/Opus comments, MP4/M4A atoms, and WAV RIFF INFO tags, with filename fallback.
-- Fetches timestamped lyrics from LRCLIB and caches them as LRC files for offline reuse.
-- Looks up lyrics using track metadata first. The fuzzy-search fallback only accepts a result when both normalized title and artist match.
-- Supports an optional manual LRCLIB result picker to correct a missing or incorrect match.
-- Shows track information with terminal colors and can animate lyric highlighting in place.
-- Supports character-, word-, or syllable-based highlighting and karaoke or spotlight styles.
-- Allows global and per-track subtitle offsets.
-- Fetches lyrics for a whole music directory without starting playback.
-- Includes music-clone for copying supported music files from Android Downloads into ~/Music.
+## features
 
-## Requirements
+- plays local music files.
+- reads tags from ID3, FLAC/Vorbis, Ogg/Opus, MP4/M4A, and WAV files. falls back to the filename when metadata is missing.
+- fetches synced lyrics from LRCLIB and caches them as LRC files.
+- lets you pick a different lyric result when the automatic match is wrong.
+- displays lyrics with karaoke or spotlight highlighting.
+- supports character, word, and heuristic syllable highlighting.
+- supports global and per-track lyric offsets.
+- fetches lyrics for a whole directory without playing the files.
+- includes `music-clone` for copying music from Android Downloads to `~/Music`.
 
-The player is intended for Bash in Termux. Its lightweight runtime tools include curl, jq, sha256sum, awk, sed, dd, od, cut, head, wc, mktemp, grep, find, tr, and readlink. Run the setup script to check these dependencies.
+## requirements
 
-Playback backends:
+the player is intended to run in Bash on Termux.
 
-- termux-media-player is required for non-MP3 playback and when PLAYER=termux. On recent Google Play Termux builds it may be built in; other builds may need the Termux:API integration.
-- mpg123 is optional and supports MP3 only. Install it with pkg install mpg123. The package and its dependencies use additional storage, so it is not installed by the project setup script.
-
-The player does not require mpv, ffprobe, ffmpeg, or socat.
-
-## Install
-
-Clone or download this repository, enter its directory, then check the environment:
-
-~~~bash
-bash setup.sh
-~~~
-
-To install the lightweight command-line dependencies:
+`setup.sh` checks the required command-line tools. to install them through Termux, run:
 
 ~~~bash
 bash setup.sh --install-deps
 ~~~
 
-To enable the optional MP3 backend:
+playback requires `termux-media-player`. on builds that do not include it, install the Termux:API package and the Termux:API app from the same source as your Termux installation:
+
+~~~bash
+pkg install termux-api
+~~~
+
+`mpg123` is optional. it handles MP3 files only and is not installed by the setup script:
 
 ~~~bash
 pkg install mpg123
 ~~~
 
-Setup installs the player scripts and adds aliases to ~/.bashrc:
+## installation
+
+clone the repository and run the setup script:
+
+~~~bash
+git clone https://github.com/deitzu/termux-music-player.git
+cd termux-music-player
+bash setup.sh
+~~~
+
+setup installs `termux-music-player` and `music-clone` into Termux's `bin` directory. it also adds these aliases to `~/.bashrc`:
 
 ~~~bash
 alias music='termux-music-player'
@@ -58,27 +57,27 @@ alias mwatch='music-clone --watch'
 alias mlyrics='termux-music-player --fetch-all'
 ~~~
 
-Reload Bash to load the aliases:
+reload Bash to use them:
 
 ~~~bash
 source ~/.bashrc
 ~~~
 
-## Usage
+## usage
 
-Play a local track:
+play a track:
 
 ~~~bash
 music ~/Music/song.mp3
 ~~~
 
-Use the full command name instead of the alias:
+the full command works too:
 
 ~~~bash
 termux-music-player ~/Music/song.mp3
 ~~~
 
-### Playback options
+### playback options
 
 ~~~bash
 music ~/Music/song.mp3 --offset -300
@@ -86,188 +85,152 @@ music ~/Music/song.mp3 --player mpg123
 music ~/Music/song.mp3 --start-at 90s
 music ~/Music/song.mp3 --start-at 2m30s
 music ~/Music/song.mp3 --color never
-music ~/Music/song.mp3 --color always
 music ~/Music/song.mp3 --lyric-unit syllable --lyric-style spotlight
 ~~~
 
-Available options:
-
-| Option | Purpose |
+| option | description |
 |---|---|
-| --offset MS | Shift lyrics by a number of milliseconds. Positive values delay lyrics; negative values advance them. An explicitly supplied offset is saved for that track. |
-| --player auto | Use mpg123 for MP3 when installed; otherwise use termux-media-player. |
-| --player termux | Force termux-media-player. |
-| --player mpg123 | Force mpg123; the input must be an MP3 file and mpg123 must be installed. |
-| --start-at TIME or --seek TIME | Start an MP3 at a time offset. Accepts seconds (`90s`), minutes (`2m30s`), hours (`1h`), or combined units (`1h2m3s`). Requires mpg123. |
-| --color auto | Use colors when stdout is a terminal and NO_COLOR is unset. |
-| --color always | Keep color codes in output even when it is redirected. In-place karaoke animation still requires a terminal. |
-| --color never or --no-color | Disable colors and the in-place sweep. |
-| --lyric-unit char | Highlight one character at a time (default). |
-| --lyric-unit word | Highlight one word at a time. |
-| --lyric-unit syllable | Use a heuristic syllable split. |
-| --lyric-style karaoke | Highlight the sung portion and dim the upcoming portion (default). |
-| --lyric-style spotlight | Show the whole sentence normally and highlight only the currently active unit. |
-| --fetch-all DIR | Fetch and cache lyrics for all supported music files in DIR without playing them. Defaults to ~/Music. |
-| --force | With --fetch-all, fetch again even if the lyric cache exists. |
-| --select-lyrics | Edit the title/artist/album sent to LRCLIB, choose synced lyrics, and replace this track's cache. |
+| `--offset MS` | shifts lyrics by the given number of milliseconds. positive values delay lyrics; negative values move them earlier. an explicit offset is saved for that track. |
+| `--player auto` | uses `mpg123` for MP3 when installed, otherwise uses `termux-media-player`. |
+| `--player termux` | uses `termux-media-player` even for MP3 files. |
+| `--player mpg123` | forces the `mpg123` backend. the input must be an MP3 file. |
+| `--start-at TIME`, `--seek TIME` | starts an MP3 at the given position. accepts seconds (`90s`), minutes (`2m30s`), or hours (`1h2m3s`). requires `mpg123`. |
+| `--color auto` | uses colors when output is a terminal and `NO_COLOR` is unset. |
+| `--color always` | keeps color codes when output is redirected. the lyric animation still needs a terminal. |
+| `--color never`, `--no-color` | disables colors and the in-place lyric animation. |
+| `--lyric-unit char` | highlights one character at a time. this is the default. |
+| `--lyric-unit word` | highlights one word at a time. |
+| `--lyric-unit syllable` | uses a heuristic to split and highlight syllables. |
+| `--lyric-style karaoke` | keeps the sung part highlighted and dims the upcoming part. this is the default. |
+| `--lyric-style spotlight` | shows the full line normally and highlights only the active part. |
+| `--fetch-all DIR` | fetches lyrics for supported music files in a directory without playing them. defaults to `~/Music`. |
+| `--force` | with `--fetch-all`, fetches lyrics again even when a cache entry exists. |
+| `--select-lyrics` | opens the manual lyric picker for the current track. |
 
-### Select a lyric manually
+### choosing lyrics manually
 
-If the automatic match is missing or wrong, use:
+when the automatic match is wrong or missing, run:
 
 ~~~bash
 music ~/Music/song.mp3 --select-lyrics
 ~~~
 
-Before searching, the picker asks for the track title, artist, and album to send
-to LRCLIB. Press Enter to keep a field, or edit it—for example, remove a
-parenthetical suffix from the title. Enter `-` for artist or album to omit that
-field from the search. These edits affect only the lyric lookup; the local
-track metadata and cache key stay unchanged.
+the picker lets you edit the title, artist, and album used for the LRCLIB search. press Enter to keep a field. enter `-` to leave the artist or album out of the search.
 
-The picker lists synced-lyrics results with their title, artist, album, and
-duration. Choose a number to save that result in the local cache; enter 0 to
-cancel. It bypasses the existing cache, so a wrong cached result can be
-replaced. The picker is interactive and cannot be combined with --fetch-all.
+matching results show their title, artist, album, and duration. choose a result number to save its synced lyrics, or enter `0` to cancel. this replaces the track's current lyric cache. the edits only affect the search; local metadata and the cache key stay the same.
 
-### Fetch lyrics in bulk
+the picker is interactive and cannot be used with `--fetch-all`.
 
-Fetch lyrics for the default ~/Music folder without playback:
+### fetching lyrics in bulk
+
+fetch lyrics for `~/Music`:
 
 ~~~bash
 mlyrics
 ~~~
 
-Use another directory:
+use another directory:
 
 ~~~bash
 music --fetch-all ~/Music
 ~~~
 
-Force a new fetch even when cache entries already exist:
+fetch again even when lyrics are already cached:
 
 ~~~bash
 music --fetch-all ~/Music --force
 ~~~
 
-## Colors and karaoke lyrics
+## lyrics
 
-When output goes to a terminal, track information is colored by default. Karaoke mode redraws the active lyric sentence in place, highlighting the portion estimated to be sung while dimming the remaining text. Finished sentences remain above in a quieter color.
+LRCLIB usually provides one timestamp per lyric line, not per word. the player estimates the progress within a line using the time until the next timestamp, up to `LYRIC_SWEEP_MAX_MS`. word- and character-level highlighting are therefore visual estimates, not exact karaoke timing.
 
-LRCLIB timestamps are usually sentence-level, not word-level. The sweep inside a sentence is therefore estimated over the interval until the next lyric timestamp, up to LYRIC_SWEEP_MAX_MS; it is not true word-timed karaoke.
+the highlight can move by character, word, or syllable. syllable splitting is heuristic and supports Indonesian by default. set `LYRIC_SYLLABLE_LANG=en` to use the English rules instead. unusual words may still be split incorrectly.
 
-The LYRIC_UNIT setting controls whether the active portion advances by character, word, or syllable. The syllable splitter is heuristic: Indonesian mode treats ng, ny, sy, kh as combined consonants and ai, au, oi as combined vowels. Set LYRIC_SYLLABLE_LANG=en for the English heuristic, which also accounts for some silent final-e words. Unusual words can still be split incorrectly.
+the two display styles work a little differently:
 
-The LYRIC_STYLE setting has two modes:
+- `karaoke`: the sung part stays highlighted while the upcoming text is dimmed.
+- `spotlight`: the whole line stays in the normal color and only the active part is highlighted.
 
-- karaoke: the sung part remains highlighted and the upcoming part is dim.
-- spotlight: the full sentence is shown in the normal color; only the currently active unit is highlighted.
+the in-place animation needs a terminal. set `LYRIC_SWEEP=0` to print each line once instead. lines wider than the terminal are printed without the animation.
 
-Examples:
-
-~~~bash
-music song.mp3 --lyric-unit word
-music song.mp3 --lyric-unit syllable --lyric-style spotlight
-music song.mp3 --no-color
-~~~
-
-The in-place sweep requires a terminal and may be disabled by setting LYRIC_SWEEP=0. Lines wider than the terminal are shown without the sweep. NO_COLOR is respected by default.
-
-## Player backends
+## playback backends
 
 ### termux-media-player
 
-This backend runs through Termux:API or the built-in command available in some Termux distributions. It can play formats supported by the Android media stack, but reports playback position in whole seconds. The lyric code estimates time between reported positions using the local clock.
+uses the Android media playback interface through `termux-media-player`. supported formats depend on the Android media stack. playback position is reported in whole seconds, so the player estimates timing between updates using the local clock.
 
 ### mpg123
 
-The optional mpg123 backend runs inside Termux and reports fractional-second playback position, allowing smoother lyric synchronization. It supports MP3 only. Install it with:
+an optional backend that runs inside Termux. it supports MP3 only and reports fractional-second playback position, which makes lyric timing smoother. it also enables `--start-at` / `--seek`.
 
-~~~bash
-pkg install mpg123
-~~~
+`PLAYER=auto` selects `mpg123` for MP3 when it is installed. other files use `termux-media-player`.
 
-PLAYER=auto selects mpg123 for MP3 when available; otherwise it uses termux-media-player. The backend can be set globally in the config or per run with --player.
+## configuration
 
-## Configuration
-
-The configuration file is:
+the config file is:
 
 ~~~text
 ~/.config/termux-music-player/config
 ~~~
 
-Setup creates it if it does not exist. The repository includes config.example with comments for every setting. Available settings and defaults:
+setup creates it if it does not exist. the repository also includes `config.example`.
 
-| Setting | Default | Purpose |
+| setting | default | description |
 |---|---:|---|
-| SUBTITLE_OFFSET_MS | 0 | Global subtitle offset in milliseconds, used when no saved per-track offset exists. |
-| POLL_INTERVAL | 0.20 | Polling interval in seconds. Smaller values can improve responsiveness while using more CPU. |
-| LRCLIB_TIMEOUT | 15 | Maximum duration of an LRCLIB request in seconds. |
-| PLAYER | auto | Playback backend: auto, termux, or mpg123. |
-| COLOR | auto | Color behavior: auto, always, or never. |
-| LYRIC_SWEEP | 1 | Animate the current line in a terminal; set to 0 to print each line once. |
-| LYRIC_SWEEP_MAX_MS | 5000 | Maximum estimated sweep duration for a lyric line. |
-| LYRIC_UNIT | char | Highlight granularity: char, word, or syllable. |
-| LYRIC_SYLLABLE_LANG | id | Syllable heuristic: id or en. |
-| LYRIC_STYLE | karaoke | Highlight style: karaoke or spotlight. |
-| LYRIC_HI_COLOR | 87 | 256-color code for the active portion, from 0 to 255. |
-| LYRIC_LO_COLOR | 240 | 256-color code for the upcoming portion, from 0 to 255. |
-| LYRIC_DONE_COLOR | 250 | 256-color code for completed lines, from 0 to 255. |
+| `SUBTITLE_OFFSET_MS` | `0` | global lyric offset in milliseconds. a saved per-track offset takes priority. |
+| `POLL_INTERVAL` | `0.20` | interval between playback-position checks, in seconds. smaller values use more CPU. |
+| `LRCLIB_TIMEOUT` | `15` | maximum time for an LRCLIB request, in seconds. |
+| `PLAYER` | `auto` | playback backend: `auto`, `termux`, or `mpg123`. |
+| `COLOR` | `auto` | color mode: `auto`, `always`, or `never`. |
+| `LYRIC_SWEEP` | `1` | set to `0` to print each lyric line once instead of animating it. |
+| `LYRIC_SWEEP_MAX_MS` | `5000` | maximum estimated animation time for one lyric line. |
+| `LYRIC_UNIT` | `char` | highlight unit: `char`, `word`, or `syllable`. |
+| `LYRIC_SYLLABLE_LANG` | `id` | syllable rules: `id` or `en`. |
+| `LYRIC_STYLE` | `karaoke` | highlight style: `karaoke` or `spotlight`. |
+| `LYRIC_HI_COLOR` | `87` | 256-color code for the active part. |
+| `LYRIC_LO_COLOR` | `240` | 256-color code for the upcoming part. |
+| `LYRIC_DONE_COLOR` | `250` | 256-color code for completed lines. |
 
-CLI flags override the corresponding settings for one run. An explicitly supplied --offset is stored under ~/.cache/termux-music-player/offsets/ and reused for that track on later runs.
+CLI options override config values for the current run. an explicit `--offset` is saved under:
 
-## How it works
+~~~text
+~/.cache/termux-music-player/offsets/
+~~~
 
-1. Reads file metadata using format-specific shell parsers and falls back to a filename such as Artist - Title.mp3.
-2. Checks the local lyrics cache. If there is no cache entry, it queries LRCLIB.
-3. Starts the selected playback backend and polls its playback position.
-4. Applies the configured offset and displays the lyric line active at that timestamp.
+## lyric lookup and cache
 
-The bulk fetch command uses the same metadata and LRCLIB lookup path but does not start playback.
+the player first checks the local cache. when there is no cached result, it queries LRCLIB using the track metadata. if the direct lookup does not return synced lyrics, it retries without the album and then tries search queries with different title/artist combinations.
 
-## LRCLIB lookup and cache
+the automatic search fallback only accepts a result when both the normalized title and artist match the local metadata. only `syncedLyrics` is cached, since the player needs timestamps to display lyrics.
 
-The player uses LRCLIB's GET /api/get endpoint with track, artist, and album metadata. If that does not return synced lyrics, it retries without the album and then searches with multiple artist/title query shapes. The automatic fuzzy-search fallback only accepts a result with a normalized title and artist matching the local metadata.
-
-Only syncedLyrics is cached because the player displays timestamped terminal subtitles. Cache files are stored under:
+lyrics are stored under:
 
 ~~~text
 ~/.cache/termux-music-player/lyrics/
 ~~~
 
-The cache key is derived from artist, title, and album. Existing cache entries can be reused offline. Run --select-lyrics to replace a wrong match manually, or use --force with --fetch-all to fetch again in bulk.
+the cache key uses the artist, title, and album. cached lyrics can be reused offline. use `--select-lyrics` to replace one result manually, or `--force` with `--fetch-all` to fetch again in bulk.
 
-## Music cloner
+## music-clone
 
-music-clone copies supported music files from Android Downloads into ~/Music by default. It ignores non-music files and preserves subdirectories. Existing destination files are left unchanged unless the source file is newer.
+`music-clone` copies supported music files from Android Downloads into `~/Music` by default. it keeps the directory structure, skips non-music files, and only replaces an existing file when the source is newer.
 
-Aliases:
+the source directory is detected automatically. you can also set it manually.
 
 ~~~bash
 mclone
 mwatch
-~~~
-
-Commands:
-
-~~~bash
-music-clone --help
-mclone
-mclone --watch
 mclone --watch --interval 10
-music-clone --source ~/storage/download --dest ~/Music
+music-clone --source ~/storage/downloads --dest ~/Music
 ~~~
 
-Options include --watch, --interval SEC, --source DIR, and --dest DIR. Run music-clone --help for details.
+| option | description |
+|---|---|
+| `--watch` | keeps scanning for new or updated music files. |
+| `--interval SEC` | time between scans in watch mode. defaults to `5` seconds. |
+| `--source DIR` | sets the Downloads directory to scan. |
+| `--dest DIR` | sets the destination directory. defaults to `~/Music`. |
+| `-h`, `--help` | shows the available options. |
 
-## Current limitations
-
-- Metadata parsing is lightweight and not every uncommon metadata/container variant is supported.
-- Karaoke timing is estimated from line timestamps, not actual word-level timestamps.
-- The syllable splitter is heuristic and can be wrong for unusual words.
-- There is no playlist, full-screen TUI, downloader, or music database.
-- The player has no built-in audio library view; playback starts from a file path.
-- Start-time seeking is supported only for MP3 files through mpg123; termux-media-player does not expose a seek command.
-
-The goal is to keep the dependency graph small while gradually improving terminal playback and lyric synchronization.
+run `music-clone --help` for the command's help output.
