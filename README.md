@@ -263,7 +263,6 @@ Options include --watch, --interval SEC, --source DIR, and --dest DIR. Run music
 
 ## Current limitations
 
-- The project is an experimental MVP.
 - Metadata parsing is lightweight and not every uncommon metadata/container variant is supported.
 - Karaoke timing is estimated from line timestamps, not actual word-level timestamps.
 - The syllable splitter is heuristic and can be wrong for unusual words.
