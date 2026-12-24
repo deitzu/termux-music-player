@@ -17,5 +17,8 @@ jobs:
           bash -n setup.sh
           bash -n music-clone
           bash -n tests/test-start-at-parser.sh
+          bash -n tests/test-lrclib-json-merge.sh
       - name: Test start-time parser
         run: bash tests/test-start-at-parser.sh
+      - name: Test LRCLIB response merging
+        run: bash tests/test-lrclib-json-merge.sh

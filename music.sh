@@ -1121,6 +1121,18 @@ curl_json() {
         "$@"
 }
 
+# Merge LRCLIB search responses through stdin. Passing the JSON as jq arguments
+# can exceed the operating system's per-argument size limit for large results.
+merge_lrclib_results() {
+    jq -cs '
+        .[0] + .[1]
+        | reduce .[] as $item (
+            [];
+            if any(.[]; .id == $item.id) then . else . + [$item] end
+        )
+    '
+}
+
 # Show synced LRCLIB matches and let the user choose one. The normal cache
 # key remains based on the local file's metadata so the choice is reused later.
 select_lyrics_manually() {
@@ -1173,8 +1185,7 @@ select_lyrics_manually() {
     [[ -n "$search_album" ]] && search_args+=(--data-urlencode "album_name=$search_album")
     json="$(curl_json "${search_args[@]}" "$LRCLIB_SEARCH" 2>/dev/null || true)"
     if printf '%s' "$json" | jq -e 'type == "array"' >/dev/null 2>&1; then
-        all_json="$(jq -cn --argjson existing "$all_json" --argjson incoming "$json" \
-            '$existing + $incoming | reduce .[] as $item ([]; if any(.[]; .id == $item.id) then . else . + [$item] end)')"
+        all_json="$(printf '%s\n%s\n' "$all_json" "$json" | merge_lrclib_results)"
     fi
 
     candidates="$(printf '%s' "$all_json" | jq -c '[.[] | select(.syncedLyrics != null and .syncedLyrics != "")]')"
@@ -1188,8 +1199,7 @@ select_lyrics_manually() {
                 "$LRCLIB_SEARCH" 2>/dev/null || true
         )"
         if printf '%s' "$json" | jq -e 'type == "array"' >/dev/null 2>&1; then
-            all_json="$(jq -cn --argjson existing "$all_json" --argjson incoming "$json" \
-                '$existing + $incoming | reduce .[] as $item ([]; if any(.[]; .id == $item.id) then . else . + [$item] end)')"
+            all_json="$(printf '%s\n%s\n' "$all_json" "$json" | merge_lrclib_results)"
         fi
         candidates="$(printf '%s' "$all_json" | jq -c '[.[] | select(.syncedLyrics != null and .syncedLyrics != "")]')"
         count="$(printf '%s' "$candidates" | jq 'length')"
@@ -1203,8 +1213,7 @@ select_lyrics_manually() {
                 "$LRCLIB_SEARCH" 2>/dev/null || true
         )"
         if printf '%s' "$json" | jq -e 'type == "array"' >/dev/null 2>&1; then
-            all_json="$(jq -cn --argjson existing "$all_json" --argjson incoming "$json" \
-                '$existing + $incoming | reduce .[] as $item ([]; if any(.[]; .id == $item.id) then . else . + [$item] end)')"
+            all_json="$(printf '%s\n%s\n' "$all_json" "$json" | merge_lrclib_results)"
         fi
         candidates="$(printf '%s' "$all_json" | jq -c '[.[] | select(.syncedLyrics != null and .syncedLyrics != "")]')"
         count="$(printf '%s' "$candidates" | jq 'length')"
